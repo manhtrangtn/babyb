@@ -5,12 +5,16 @@ import {
   CalendarRange,
   ChevronLeft,
   ChevronRight,
+  NotebookPen,
   Printer,
   ShoppingBasket,
   UserRound,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { ImportPrompt } from './components/ImportPrompt';
 import { InstallHint } from './components/InstallHint';
+import { decodeShare, mergeProfiles } from './backup';
+import type { Profile } from './engine/planner';
 import { Mascot } from './components/Mascot';
 import { SOURCE_DOC } from './data/document';
 import {
@@ -30,18 +34,20 @@ import { stageForMonths } from './data/stages';
 import { useProfile } from './store';
 import { BasisView } from './views/BasisView';
 import { DayView } from './views/DayView';
+import { JournalView } from './views/JournalView';
 import { MonthView } from './views/MonthView';
 import { ProfileView } from './views/ProfileView';
 import { ShoppingView } from './views/ShoppingView';
 import { WeekView } from './views/WeekView';
 
-type Tab = 'day' | 'week' | 'month' | 'shop' | 'basis' | 'profile';
+type Tab = 'day' | 'week' | 'month' | 'shop' | 'log' | 'basis' | 'profile';
 
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: 'day', label: 'Ngày', icon: <CalendarDays size={18} /> },
   { id: 'week', label: 'Tuần', icon: <CalendarRange size={18} /> },
   { id: 'month', label: 'Tháng', icon: <Calendar size={18} /> },
   { id: 'shop', label: 'Đi chợ', icon: <ShoppingBasket size={18} /> },
+  { id: 'log', label: 'Nhật ký', icon: <NotebookPen size={18} /> },
   { id: 'basis', label: 'Cơ sở & cách tính', icon: <BookOpen size={18} /> },
   { id: 'profile', label: 'Hồ sơ', icon: <UserRound size={18} /> },
 ];
@@ -52,12 +58,29 @@ const readHash = (): Tab => {
 };
 
 export default function App() {
-  const { profile, setProfile, update, planner } = useProfile();
+  const { profile, setProfile, update, updateJournal, planner } = useProfile();
   const [tab, setTab] = useState<Tab>(readHash);
   const [date, setDate] = useState<ISODate>(todayISO());
+  const [incoming, setIncoming] = useState<Profile | null>(null);
 
   useEffect(() => {
-    const on = () => setTab(readHash());
+    // Link chia sẻ: #nhan=<mã>
+    const readShare = () => {
+      if (!location.hash.startsWith('#nhan=')) return;
+      const h = location.hash;
+      history.replaceState(null, '', location.pathname + location.search);
+      decodeShare(h).then((p) => {
+        if (p) {
+          setIncoming(p);
+          window.scrollTo({ top: 0 });
+        } else alert('Link chia sẻ không đúng hoặc bị thiếu. Hãy nhờ người gửi tạo lại link.');
+      });
+    };
+    readShare();
+    const on = () => {
+      readShare();
+      setTab(readHash());
+    };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
@@ -66,11 +89,30 @@ export default function App() {
     setTab(t);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+  const askImport = (p: Profile) => {
+    setIncoming(p);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const importPrompt = incoming && (
+    <ImportPrompt
+      incoming={incoming}
+      local={profile}
+      onAccept={() => {
+        setProfile(mergeProfiles(profile, incoming));
+        setIncoming(null);
+        setDate(todayISO());
+        go('day');
+      }}
+      onCancel={() => setIncoming(null)}
+    />
+  );
 
   if (!profile || !planner) {
     return (
       <Shell>
+        {importPrompt}
         <ProfileView
+          onImport={askImport}
           profile={null}
           onSave={(p) => {
             setProfile(p);
@@ -128,6 +170,7 @@ export default function App() {
         </div>
       }
     >
+      {importPrompt}
       <nav className="tabs no-print" aria-label="Chế độ xem">
         {TABS.map((t) => (
           <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => go(t.id)} aria-current={tab === t.id ? 'page' : undefined}>
@@ -166,14 +209,16 @@ export default function App() {
       )}
 
       <main>
-        {tab === 'day' && <DayView day={planner.getDay(date)} profile={profile} onSwap={onSwap} />}
+        {tab === 'day' && <DayView day={planner.getDay(date)} profile={profile} onSwap={onSwap} onJournal={updateJournal} />}
         {tab === 'week' && <WeekView days={planner.getRange(ws, 7)} onOpenDay={openDay} />}
         {tab === 'month' && <MonthView month={date} planner={planner} onOpenDay={openDay} />}
         {tab === 'shop' && <ShoppingView days={planner.getRange(ws, 7)} />}
+        {tab === 'log' && <JournalView profile={profile} planner={planner} onJournal={updateJournal} onOpenDay={openDay} />}
         {tab === 'basis' && <BasisView currentStage={stage?.id} />}
         {tab === 'profile' && (
           <ProfileView
             key={JSON.stringify(profile)}
+            onImport={askImport}
             profile={profile}
             onSave={(p) => {
               setProfile(p);

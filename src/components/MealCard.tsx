@@ -1,7 +1,9 @@
 import { CircleHelp, CookingPot, Shuffle, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { food } from '../data/foods';
-import { formatAmount, type Meal } from '../engine/planner';
+import { S } from '../data/document';
+import { INTAKE_LABEL, INTAKE_ORDER } from '../engine/journal';
+import { formatAmount, type Intake, type Meal } from '../engine/planner';
 import { GroupDots, ReasonList, SourceTag } from './common';
 import { FoodIcon } from './FoodIcon';
 
@@ -9,9 +11,13 @@ interface Props {
   meal: Meal;
   sick?: boolean;
   onSwap?: () => void;
+  /** Mức bé đã ăn (đã ghi). */
+  intake?: Intake;
+  /** Có thì hiện hàng "Bé ăn được" (chỉ với ngày đã qua hoặc hôm nay). */
+  onIntake?: (v: Intake | null) => void;
 }
 
-export function MealCard({ meal, sick, onSwap }: Props) {
+export function MealCard({ meal, sick, onSwap, intake, onIntake }: Props) {
   const [open, setOpen] = useState<'none' | 'cook' | 'why'>('none');
   const toggle = (k: 'cook' | 'why') => setOpen((o) => (o === k ? 'none' : k));
   const isMain = meal.slot.type === 'main';
@@ -66,6 +72,33 @@ export function MealCard({ meal, sick, onSwap }: Props) {
         </ul>
 
         {isMain && <GroupDots groups={meal.groups} missing={meal.missingGroups} />}
+
+        {onIntake && (
+          <div className="intake no-print">
+            <span className="intake-label">Bé ăn được</span>
+            <div className="seg intake-seg" role="group" aria-label="Bé ăn được bao nhiêu">
+              {INTAKE_ORDER.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  className={`${v} ${intake === v ? 'on' : ''}`}
+                  aria-pressed={intake === v}
+                  onClick={() => onIntake(intake === v ? null : v)}
+                >
+                  {INTAKE_LABEL[v]}
+                </button>
+              ))}
+            </div>
+            {(intake === 'refused' || intake === 'little') && (
+              <p className="intake-hint">
+                {intake === 'refused'
+                  ? 'Không sao, đừng ép bé. Trẻ cần thử một món mới 8–15 lần mới quen; trang sẽ để vài ngày rồi gợi ý lại các món của bữa này.'
+                  : 'Lắng nghe tín hiệu no của bé, không ép ăn hết khẩu phần.'}{' '}
+                <SourceTag source={intake === 'refused' ? S.persist : S.responsive} />
+              </p>
+            )}
+          </div>
+        )}
 
         <div className="meal-actions no-print">
           <button className={`chip-btn ${open === 'cook' ? 'on' : ''}`} onClick={() => toggle('cook')} aria-expanded={open === 'cook'}>

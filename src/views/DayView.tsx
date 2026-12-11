@@ -1,12 +1,14 @@
-import { Baby, CalendarClock, Check, Droplet, HeartPulse, Info, Milk, Sparkles, Thermometer, Utensils, X } from 'lucide-react';
+import { Baby, CalendarClock, Check, Droplet, HeartPulse, Info, Milk, Sparkles, Thermometer, TriangleAlert, Utensils, X } from 'lucide-react';
 import { S } from '../data/document';
 import { MDD_LABEL, food } from '../data/foods';
 import { GENERAL_RULES } from '../data/stages';
-import { formatAge, formatVN, type ISODate } from '../engine/date';
-import { healthNotes, type DayPlan, type Profile } from '../engine/planner';
+import { formatAge, formatVN, todayISO, type ISODate } from '../engine/date';
+import { loggableFoods } from '../engine/journal';
+import { emptyJournal, healthNotes, mealKey, type DayPlan, type Intake, type Journal, type Meal, type Profile } from '../engine/planner';
 import { Callout, ReasonList, SourceTag } from '../components/common';
 import { FoodIcon } from '../components/FoodIcon';
 import { MealCard } from '../components/MealCard';
+import { TrialCheck } from '../components/TrialCheck';
 
 const rangeText = (r: readonly [number, number], unit: string) => (r[0] === r[1] ? `${r[0]} ${unit}` : `${r[0]}–${r[1]} ${unit}`);
 
@@ -125,11 +127,28 @@ interface Props {
   day: DayPlan;
   profile: Profile;
   onSwap: (date: ISODate, index: number) => void;
+  onJournal: (fn: (j: Journal) => Journal) => void;
 }
 
-export function DayView({ day, profile, onSwap }: Props) {
+const sameFoods = (a: string[], b: string[]) => [...a].sort().join() === [...b].sort().join();
+
+export function DayView({ day, profile, onSwap, onJournal }: Props) {
   if (day.status !== 'ok') return <DayStatusMessage day={day} profile={profile} />;
   const st = day.stage!;
+  const journal = profile.journal ?? emptyJournal();
+  const canLog = day.date <= todayISO();
+  const intakeOf = (m: Meal) => {
+    const log = journal.meals[mealKey(day.date, m.index)];
+    return log && sameFoods(log.foods, loggableFoods(m.items.map((i) => i.foodId))) ? log.intake : undefined;
+  };
+  const setIntake = (m: Meal, v: Intake | null) =>
+    onJournal((j) => {
+      const meals = { ...j.meals };
+      const key = mealKey(day.date, m.index);
+      if (v) meals[key] = { intake: v, foods: loggableFoods(m.items.map((i) => i.foodId)), recordedOn: todayISO() };
+      else delete meals[key];
+      return { ...j, meals };
+    });
   const trialFood = day.trial ? food(day.trial.foodId) : null;
   const health = healthNotes(profile.health);
 
@@ -164,11 +183,26 @@ export function DayView({ day, profile, onSwap }: Props) {
               {day.trial!.day === 1 ? 'Hôm nay tập thực phẩm mới' : `Ngày ${day.trial!.day} tập thực phẩm mới`}
             </p>
             <ReasonList reasons={day.notes.filter((n) => n.tag === 'trial')} />
+            <TrialCheck
+              key={`${day.date}-${day.trial!.foodId}`}
+              date={day.date}
+              foodId={day.trial!.foodId}
+              trialDay={day.trial!.day}
+              journal={journal}
+              onChange={onJournal}
+            />
+          </Callout>
+        )}
+
+        {day.notes.some((n) => n.tag === 'reaction') && (
+          <Callout tone="warn" icon={<TriangleAlert size={22} />}>
+            <p className="callout-title">Tạm dừng tập món mới</p>
+            <ReasonList reasons={day.notes.filter((n) => n.tag === 'reaction')} />
           </Callout>
         )}
 
         {day.notes
-          .filter((n) => n.tag !== 'trial')
+          .filter((n) => !n.tag)
           .map((n, i) => (
             <Callout key={i} tone="info" icon={<Info size={20} />}>
               <ReasonList reasons={[n]} />
@@ -182,6 +216,8 @@ export function DayView({ day, profile, onSwap }: Props) {
               meal={m}
               sick={profile.health === 'sick'}
               onSwap={() => onSwap(day.date, m.index)}
+              intake={intakeOf(m)}
+              onIntake={canLog ? (v) => setIntake(m, v) : undefined}
             />
           ))}
         </div>

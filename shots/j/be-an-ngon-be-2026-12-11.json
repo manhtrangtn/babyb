@@ -1,0 +1,49 @@
+{
+ "app": "be-an-ngon",
+ "version": 1,
+ "savedAt": "2026-12-11T15:05:37.012Z",
+ "profile": {
+  "name": "",
+  "birthDate": "2026-06-01",
+  "breastfed": true,
+  "startDate": "2026-12-07",
+  "excluded": [],
+  "tried": [],
+  "seed": 833769708,
+  "swaps": {},
+  "health": "normal",
+  "journal": {
+   "checks": {
+    "2026-12-11": {
+     "foodId": "rau_ngot",
+     "ok": false,
+     "symptoms": [
+      "skin",
+      "swelling"
+     ],
+     "note": "mẩn đỏ quanh miệng"
+    }
+   },
+   "reactions": {
+    "rau_ngot": {
+     "date": "2026-12-11",
+     "recordedOn": "2026-12-11",
+     "symptoms": [
+      "skin",
+      "swelling"
+     ],
+     "note": "mẩn đỏ quanh miệng"
+    }
+   },
+   "meals": {
+    "2026-12-11#0": {
+     "intake": "refused",
+     "foods": [
+      "rau_ngot"
+     ],
+     "recordedOn": "2026-12-11"
+    }
+   }
+  }
+ }
+}

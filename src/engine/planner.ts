@@ -20,6 +20,47 @@ import { rngFor } from './rng';
 
 export type HealthMode = 'normal' | 'sick' | 'recovering';
 
+/** Bé ăn được bao nhiêu trong một bữa. */
+export type Intake = 'all' | 'half' | 'little' | 'refused';
+
+/** Dấu hiệu bất thường sau ăn (Mục 5.4.2). */
+export type Symptom = 'skin' | 'nose' | 'breath' | 'tummy' | 'vomit' | 'diarrhea' | 'swelling' | 'other';
+
+export interface MealLog {
+  intake: Intake;
+  /** Thực phẩm của bữa lúc ghi (bữa có thể bị đổi món sau đó). */
+  foods: string[];
+  /** Ngày bố mẹ ghi; ảnh hưởng tới thực đơn chỉ bắt đầu từ ngày sau ngày này. */
+  recordedOn: ISODate;
+}
+
+export interface TrialCheck {
+  foodId: string;
+  ok: boolean;
+  symptoms?: Symptom[];
+  note?: string;
+}
+
+export interface Reaction {
+  /** Ngày bé có biểu hiện. */
+  date: ISODate;
+  /** Ngày bố mẹ ghi; thực phẩm bị bỏ khỏi thực đơn từ ngày sau ngày này. */
+  recordedOn: ISODate;
+  symptoms: Symptom[];
+  note?: string;
+}
+
+export interface Journal {
+  /** Kết quả theo dõi từng ngày tập thực phẩm mới: khoá là ngày. */
+  checks: Record<ISODate, TrialCheck>;
+  /** Thực phẩm bé có phản ứng: khoá là mã thực phẩm. */
+  reactions: Record<string, Reaction>;
+  /** Bé ăn được bao nhiêu: khoá `${ngày}#${chỉ số bữa}`. */
+  meals: Record<string, MealLog>;
+}
+
+export const emptyJournal = (): Journal => ({ checks: {}, reactions: {}, meals: {} });
+
 export interface Profile {
   name: string;
   birthDate: ISODate;
@@ -34,6 +75,7 @@ export interface Profile {
   /** Số lần bấm "Đổi món" cho từng bữa: khoá `${ngày}#${chỉ số bữa}`. */
   swaps: Record<string, number>;
   health: HealthMode;
+  journal?: Journal;
 }
 
 /** Một dòng giải thích. kind 'site' = lựa chọn/giả định của trang, không phải của tài liệu. */
@@ -41,8 +83,8 @@ export interface Reason {
   text: string;
   source?: SourceRef;
   kind?: 'doc' | 'site';
-  /** 'trial' = ghi chú về thực phẩm mới đang tập. */
-  tag?: 'trial';
+  /** 'trial' = ghi chú về thực phẩm mới đang tập; 'reaction' = bé vừa có phản ứng. */
+  tag?: 'trial' | 'reaction';
 }
 
 export interface Amount {
@@ -100,6 +142,12 @@ export interface DayPlan {
 }
 
 export const TRIAL_DAYS = GENERAL_RULES.newFoodTrialDays.days;
+/** Sau khi bố mẹ ghi bé không ăn một bữa, tránh các thực phẩm của bữa đó trong ngần này ngày. */
+export const REFUSAL_REST_DAYS = 3;
+/** Sau khi ghi bé có phản ứng, tạm chưa tập thực phẩm mới trong ngần này ngày. */
+export const REACTION_PAUSE_DAYS = TRIAL_DAYS;
+
+export const mealKey = (date: ISODate, index: number) => `${date}#${index}`;
 
 // ------------------------------------------------------------------ helpers
 
@@ -160,10 +208,17 @@ export class Planner {
   private usage: DayUsage[] = [];
   private state: ChainState;
   private excluded: Set<string>;
+  private journal: Journal;
+  private refusals: { date: ISODate; recordedOn: ISODate; foods: string[] }[];
 
   constructor(readonly profile: Profile) {
     this.anchor = max(addMonths(profile.birthDate, 6), profile.startDate);
     this.excluded = new Set(profile.excluded);
+    this.journal = profile.journal ?? emptyJournal();
+    this.refusals = Object.entries(this.journal.meals)
+      .filter(([, m]) => m.intake === 'refused')
+      .map(([k, m]) => ({ date: k.split('#')[0], recordedOn: m.recordedOn, foods: m.foods }))
+      .sort((a, b) => (a.date < b.date ? -1 : 1));
     this.state = {
       tried: new Set(profile.tried.filter((id) => !this.excluded.has(id))),
       trial: null,
@@ -183,6 +238,21 @@ export class Planner {
 
   getRange(from: ISODate, count: number): DayPlan[] {
     return Array.from({ length: count }, (_, i) => this.getDay(addDays(from, i)));
+  }
+
+  /** Các lần tập thực phẩm mới từ ngày bắt đầu đến hết ngày `until`. */
+  trials(until: ISODate): { foodId: string; start: ISODate; dates: ISODate[] }[] {
+    const out: { foodId: string; start: ISODate; dates: ISODate[] }[] = [];
+    for (let d = this.anchor; d <= until; d = addDays(d, 1)) {
+      const day = this.getDay(d);
+      if (day.status === 'tooOld') break;
+      if (day.status !== 'ok' || !day.trial) continue;
+      const last = out[out.length - 1];
+      if (day.trial.day === 1 || !last || last.foodId !== day.trial.foodId)
+        out.push({ foodId: day.trial.foodId, start: d, dates: [d] });
+      else last.dates.push(d);
+    }
+    return out;
   }
 
   // ---------------------------------------------------------------- chain
@@ -207,8 +277,34 @@ export class Planner {
     this.usage.push(u);
   }
 
-  private allowed(f: Food, stage: StageRule, months: number) {
-    if (this.excluded.has(f.id) || f.minMonth > months) return false;
+  /** Bé có phản ứng với thực phẩm và bố mẹ đã ghi lại trước ngày này. */
+  private blocked(foodId: string, date: ISODate) {
+    const r = this.journal.reactions[foodId];
+    return !!r && date > r.recordedOn;
+  }
+
+  /** Thực phẩm của các bữa bé không ăn, ghi trong vài ngày trước ngày này: tạm tránh. */
+  private resting(date: ISODate) {
+    const set = new Set<string>();
+    for (const r of this.refusals) {
+      const d = diffDays(r.recordedOn, date);
+      if (d >= 1 && d <= REFUSAL_REST_DAYS) r.foods.forEach((id) => set.add(id));
+    }
+    return set;
+  }
+
+  /** Lần gần nhất (trong 30 ngày) bé không ăn bữa có thực phẩm này, trước ngày đang xét. */
+  private lastRefusal(foodId: string, date: ISODate): ISODate | null {
+    let found: ISODate | null = null;
+    for (const r of this.refusals) {
+      if (r.recordedOn >= date || !r.foods.includes(foodId)) continue;
+      if (diffDays(r.date, date) <= 30) found = r.date;
+    }
+    return found;
+  }
+
+  private allowed(f: Food, stage: StageRule, months: number, date: ISODate) {
+    if (this.excluded.has(f.id) || f.minMonth > months || this.blocked(f.id, date)) return false;
     if (f.proteinRow === 'tofu' && !stage.tofuG) return false;
     return true;
   }
@@ -230,6 +326,7 @@ export class Planner {
 
   /** Chọn thực phẩm mới để tập hôm nay (mỗi lần một loại, Bảng 8 – Lưu ý). */
   private pickNewFood(
+    date: ISODate,
     stage: StageRule,
     months: number,
     hasSnack: boolean,
@@ -237,12 +334,12 @@ export class Planner {
     rand: () => number,
   ): Food | null {
     const { tried } = this.state;
-    const untried = FOODS.filter((f) => !f.noTrial && !tried.has(f.id) && this.allowed(f, stage, months)).filter(
+    const untried = FOODS.filter((f) => !f.noTrial && !tried.has(f.id) && this.allowed(f, stage, months, date)).filter(
       (f) => (f.role === 'snack' ? hasSnack : f.role === 'fruit' ? hasSnack || hasDessert : true),
     );
     if (!untried.length) return null;
     const triedIn = (role: FoodRole) =>
-      FOODS.filter((f) => f.role === role && tried.has(f.id) && this.allowed(f, stage, months)).length;
+      FOODS.filter((f) => f.role === role && tried.has(f.id) && this.allowed(f, stage, months, date)).length;
     const pick = (list: Food[]) => (list.length ? list[Math.floor(rand() * list.length)] : null);
 
     // Trình tự theo Mục 4.3.1: bột/cháo trước, thêm rau khi bé đã quen, rồi đến chất đạm.
@@ -280,20 +377,33 @@ export class Planner {
     const dessertSlot = !hasSnack && stage.id !== 's6' ? mainIdx[mainIdx.length - 1] : -1;
 
     // ---- tập thực phẩm mới
-    if (state.trial && (idx - state.trial.startIdx >= TRIAL_DAYS || !this.allowed(getFood(state.trial.foodId), stage, age.months))) {
+    let stopped: Food | null = null;
+    if (state.trial && this.blocked(state.trial.foodId, date)) {
+      // Bé có phản ứng trong lúc tập: ngừng, không coi là đã ăn quen (Mục 4.1.2).
+      stopped = getFood(state.trial.foodId);
+      state.trial = null;
+    }
+    if (state.trial && (idx - state.trial.startIdx >= TRIAL_DAYS || !this.allowed(getFood(state.trial.foodId), stage, age.months, date))) {
       state.tried.add(state.trial.foodId);
       state.trial = null;
     }
+    // Vừa ghi phản ứng: tạm chưa tập thực phẩm mới để theo dõi bé.
+    const pauseFrom = Object.entries(this.journal.reactions)
+      .filter(([, r]) => {
+        const d = diffDays(r.recordedOn, date);
+        return d >= 1 && d <= REACTION_PAUSE_DAYS;
+      })
+      .sort((a, b) => (a[1].recordedOn < b[1].recordedOn ? 1 : -1))[0];
     let newFood: Food | null = null;
-    if (!state.trial) {
-      newFood = this.pickNewFood(stage, age.months, hasSnack, dessertSlot >= 0, dayRand);
+    if (!state.trial && !pauseFrom) {
+      newFood = this.pickNewFood(date, stage, age.months, hasSnack, dessertSlot >= 0, dayRand);
       if (newFood) state.trial = { foodId: newFood.id, startIdx: idx };
     }
     const trialFood = state.trial ? getFood(state.trial.foodId) : null;
     const trialDay = state.trial ? idx - state.trial.startIdx + 1 : 0;
 
     const available = (f: Food) =>
-      this.allowed(f, stage, age.months) && (f.noTrial || state.tried.has(f.id) || f.id === trialFood?.id);
+      this.allowed(f, stage, age.months, date) && (f.noTrial || state.tried.has(f.id) || f.id === trialFood?.id);
 
     // Bữa "chủ nhà" của thực phẩm đang tập.
     let trialSlot = -1;
@@ -309,11 +419,13 @@ export class Planner {
 
     // Nhóm MDD đã có trong ngày: ưu tiên thực phẩm thuộc nhóm mới để đạt ≥5/8 nhóm.
     const todayMdd = new Set<MddGroup>(profile.breastfed ? ['breastmilk'] : ['dairy']);
+    const resting = this.resting(date);
     const score = (f: Food, rand: () => number, opts: { strong?: boolean } = {}) => {
       const ago = this.usedDaysAgo(idx, f.id);
       const recency = ago === 1 ? (opts.strong ? 8 : 4) : ago === 2 ? 2 : ago === 3 ? 1 : 0;
       const diversity = f.mdd && !todayMdd.has(f.mdd) ? -2.5 : 0;
-      return (todayFoods.get(f.id) ?? 0) * 10 + recency + this.weekCount(idx, f.id) * 0.6 + diversity + rand() * 2;
+      const rest = resting.has(f.id) ? 12 : 0;
+      return (todayFoods.get(f.id) ?? 0) * 10 + recency + this.weekCount(idx, f.id) * 0.6 + diversity + rest + rand() * 2;
     };
     const choose = (role: FoodRole, slotI: number, rand: () => number, extra?: (f: Food) => number) => {
       if (trialFood && trialFood.role === role && slotI === trialSlot) return trialFood;
@@ -396,6 +508,23 @@ export class Planner {
 
     // ---- ghi chú trong ngày
     const notes: Reason[] = [];
+    if (pauseFrom) {
+      const [foodId, r] = pauseFrom;
+      const f = getFood(foodId);
+      const resume = addDays(r.recordedOn, REACTION_PAUSE_DAYS + 1);
+      notes.push({
+        tag: 'reaction',
+        text:
+          (stopped?.id === foodId ? `Đã ngừng tập ${foodLabel(f, stage).toLowerCase()}` : `Đã bỏ ${foodLabel(f, stage).toLowerCase()} khỏi thực đơn`) +
+          ` vì bé có biểu hiện bất thường ngày ${formatVN(r.date)}. Khi thử thực phẩm mới mà bé nôn, tiêu chảy, nổi mẩn thì ngừng dùng và theo dõi.`,
+        source: S.stopOnReaction,
+      });
+      notes.push({
+        tag: 'reaction',
+        text: `Trang tạm chưa tập thực phẩm mới đến ngày ${formatVN(resume)} để bố mẹ theo dõi bé. Nếu nghi ngờ bé dị ứng, hãy hỏi ý kiến bác sĩ hoặc chuyên gia dinh dưỡng. Khi bác sĩ cho ăn lại, bỏ đánh dấu trong mục Nhật ký.`,
+        source: S.allergy,
+      });
+    }
     if (trialFood) {
       const allergens = trialFood.allergens?.map((a) => ALLERGEN_LABEL[a]).join(', ');
       notes.push({
@@ -554,6 +683,15 @@ export class Planner {
     }
     if (veg?.colorful)
       reasons.push({ text: `Ưu tiên rau lá xanh thẫm, củ quả màu vàng, đỏ (${v}).`, source: S.diverse });
+    [protein, veg, fruit].forEach((f) => {
+      if (!f) return;
+      const last = this.lastRefusal(f.id, date);
+      if (last)
+        reasons.push({
+          text: `Ngày ${formatVN(last)} bé chưa chịu ăn bữa có ${foodShort(f, stage)}. Trẻ cần thử một món mới 8–15 lần mới quen, nên trang để vài ngày rồi gợi ý lại. Cho bé thử nhẹ nhàng, không ép.`,
+          source: S.persist,
+        });
+    });
     reasons.push({ text: `Độ đặc: ${stage.texture}. Loại thức ăn: ${stage.foodForms}`, source: S.table8 });
     if (fruit)
       reasons.push({
@@ -673,6 +811,20 @@ export const SITE_ASSUMPTIONS: Reason[] = [
   },
   {
     text: 'Thực đơn được sinh nối tiếp từ ngày bắt đầu: thực phẩm đã xuất hiện trong thực đơn được coi là bé đã tập. Nếu bé chưa ăn theo, hãy cập nhật danh sách "đã ăn quen" trong Hồ sơ.',
+    kind: 'site',
+  },
+  {
+    text: `Khi bố mẹ ghi bé có biểu hiện lạ với một thực phẩm, trang bỏ thực phẩm đó khỏi thực đơn từ hôm sau và tạm chưa tập thực phẩm mới trong ${REACTION_PAUSE_DAYS} ngày để dễ theo dõi bé. Tài liệu chỉ nêu ngừng sử dụng và theo dõi; số ngày tạm dừng là lựa chọn của trang.`,
+    source: S.stopOnReaction,
+    kind: 'site',
+  },
+  {
+    text: `Khi bố mẹ ghi bé không ăn một bữa, trang tránh các thực phẩm chính của bữa đó trong ${REFUSAL_REST_DAYS} ngày rồi gợi ý lại, vì tài liệu khuyên kiên trì cho trẻ thử món mới 8–15 lần chứ không bỏ hẳn. Số ngày nghỉ là lựa chọn của trang.`,
+    source: S.persist,
+    kind: 'site',
+  },
+  {
+    text: 'Nhật ký chỉ ảnh hưởng tới thực đơn từ ngày sau ngày ghi, nên thực đơn những ngày đã qua và hôm nay không bị đổi.',
     kind: 'site',
   },
   {

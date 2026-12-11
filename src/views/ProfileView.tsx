@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { S } from '../data/document';
 import { ALLERGEN_LABEL, FOODS, type FoodRole } from '../data/foods';
 import { addMonths, ageAt, formatAge, formatVN, isValidISO, todayISO, weekStart } from '../engine/date';
-import type { HealthMode, Profile } from '../engine/planner';
+import { emptyJournal, type HealthMode, type Profile } from '../engine/planner';
 import { ROLE_TITLE } from '../engine/shopping';
 import { defaultTried, newSeed } from '../store';
 import { Callout, SourceTag } from '../components/common';
 import { FoodIcon } from '../components/FoodIcon';
 import { Mascot } from '../components/Mascot';
+import { BackupPanel, RestoreBox } from '../components/BackupPanel';
 
 const ROLES: FoodRole[] = ['grain', 'protein', 'veg', 'fruit', 'snack'];
 
@@ -63,9 +64,10 @@ interface Props {
   profile: Profile | null;
   onSave: (p: Profile) => void;
   onDelete?: () => void;
+  onImport: (p: Profile) => void;
 }
 
-export function ProfileView({ profile, onSave, onDelete }: Props) {
+export function ProfileView({ profile, onSave, onDelete, onImport }: Props) {
   const creating = !profile;
   const [name, setName] = useState(profile?.name ?? '');
   const [birthDate, setBirthDate] = useState(profile?.birthDate ?? '');
@@ -97,6 +99,7 @@ export function ProfileView({ profile, onSave, onDelete }: Props) {
       seed: profile?.seed ?? newSeed(),
       swaps: profile?.swaps ?? {},
       health,
+      journal: profile?.journal ?? emptyJournal(),
     });
   };
 
@@ -113,6 +116,16 @@ export function ProfileView({ profile, onSave, onDelete }: Props) {
             </p>
           </div>
         </div>
+      )}
+
+      {creating && (
+        <details className="card form restore-card">
+          <summary className="section-title">Đã có hồ sơ trên máy khác?</summary>
+          <p className="muted small">
+            Khôi phục từ file sao lưu, hoặc dán link người thân gửi để dùng cùng hồ sơ và thực đơn của bé.
+          </p>
+          <RestoreBox onImport={onImport} />
+        </details>
       )}
 
       <section className="card form">
@@ -259,6 +272,8 @@ export function ProfileView({ profile, onSave, onDelete }: Props) {
         )}
       </div>
       {!canSave && creating && <p className="muted small center">Nhập ngày sinh và chọn bé đã ăn dặm hay chưa để tiếp tục.</p>}
+
+      {!creating && profile && <BackupPanel profile={profile} onImport={onImport} />}
     </div>
   );
 }

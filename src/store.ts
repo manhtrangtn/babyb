@@ -1,33 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FOODS } from './data/foods';
 import { stageForMonths } from './data/stages';
-import { ageAt, isValidISO, todayISO, type ISODate } from './engine/date';
-import { Planner, type Profile } from './engine/planner';
+import { ageAt, todayISO, type ISODate } from './engine/date';
+import { Planner, emptyJournal, type Journal, type Profile } from './engine/planner';
+import { normalizeProfile } from './backup';
 
 const KEY = 'be-an-ngon.profile.v1';
-
-const isProfile = (x: unknown): x is Profile => {
-  const p = x as Profile;
-  return (
-    !!p &&
-    typeof p.name === 'string' &&
-    isValidISO(p.birthDate) &&
-    isValidISO(p.startDate) &&
-    typeof p.breastfed === 'boolean' &&
-    Array.isArray(p.excluded) &&
-    Array.isArray(p.tried) &&
-    typeof p.seed === 'number' &&
-    typeof p.swaps === 'object'
-  );
-};
 
 const load = (): Profile | null => {
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return null;
-    const p = JSON.parse(raw);
-    if (!isProfile(p)) return null;
-    return { ...p, health: p.health ?? 'normal' };
+    return raw ? normalizeProfile(JSON.parse(raw)) : null;
   } catch {
     return null;
   }
@@ -64,7 +47,12 @@ export function useProfile() {
     setProfile((p) => (p ? { ...p, ...patch } : p));
   }, []);
 
+  /** Sửa nhật ký: nhận bản hiện tại, trả bản mới. */
+  const updateJournal = useCallback((fn: (j: Journal) => Journal) => {
+    setProfile((p) => (p ? { ...p, journal: fn(p.journal ?? emptyJournal()) } : p));
+  }, []);
+
   const planner = useMemo(() => (profile ? new Planner(profile) : null), [profile]);
 
-  return { profile, setProfile, update, planner };
+  return { profile, setProfile, update, updateJournal, planner };
 }
