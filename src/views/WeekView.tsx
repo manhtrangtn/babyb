@@ -1,3 +1,4 @@
+import { Sparkles } from 'lucide-react';
 import { S } from '../data/document';
 import { food } from '../data/foods';
 import { GENERAL_RULES } from '../data/stages';
@@ -27,7 +28,7 @@ export function WeekView({ days, onOpenDay }: Props) {
       {ok.length > 0 && (
         <div className="card week-stats">
           <div>
-            <h3 className="small-title">Nguồn đạm trong tuần</h3>
+            <p className="eyebrow">Nguồn đạm trong tuần</p>
             <div className="chips">
               {[...proteinCount.entries()].map(([id, n]) => {
                 const f = food(id);
@@ -41,10 +42,12 @@ export function WeekView({ days, onOpenDay }: Props) {
             </div>
           </div>
           <div>
-            <h3 className="small-title">Đa dạng thực phẩm</h3>
-            <p>
-              {mddDays}/{ok.length} ngày đạt từ 5/8 nhóm thực phẩm trở lên. <SourceTag source={S.mdd} />
+            <p className="eyebrow">Ngày đạt ≥5/8 nhóm thực phẩm</p>
+            <p className="big-num">
+              {mddDays}
+              <small>/{ok.length} ngày</small>
             </p>
+            <SourceTag source={S.mdd} />
           </div>
         </div>
       )}
@@ -60,7 +63,9 @@ export function WeekView({ days, onOpenDay }: Props) {
               <span className="wd">{weekdayVN(d.date)}</span>
               <span className="dt">{formatShortVN(d.date)}</span>
               {d.newFood && (
-                <span className="tag new">món mới</span>
+                <span className="pill new" title="Có thực phẩm mới">
+                  <Sparkles size={12} aria-hidden="true" /> Mới
+                </span>
               )}
             </header>
             {d.status === 'ok' ? (
@@ -77,7 +82,7 @@ export function WeekView({ days, onOpenDay }: Props) {
             )}
             {d.status === 'ok' && (
               <footer>
-                <span className="muted small">{d.mddCount}/8 nhóm</span>
+                <span className={`mini-mdd ${d.mddCount >= 5 ? 'ok' : ''}`}>{d.mddCount}/8 nhóm</span>
               </footer>
             )}
           </button>

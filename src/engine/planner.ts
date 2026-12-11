@@ -401,8 +401,8 @@ export class Planner {
       notes.push({
         text:
           trialDay === 1
-            ? `Cho bé ăn ${foodLabel(trialFood, stage).toLowerCase()} ${TRIAL_DAYS} ngày liền. Trong mấy ngày này chưa thêm thực phẩm mới nào khác.`
-            : `Tiếp tục cho bé ăn và theo dõi phản ứng của bé.`,
+            ? `Thực phẩm mới hôm nay: ${foodLabel(trialFood, stage)}. Cho bé tập trong ${TRIAL_DAYS} ngày liền và chưa thêm thực phẩm mới nào khác.`
+            : `Ngày ${trialDay}/${TRIAL_DAYS} tập ${foodLabel(trialFood, stage).toLowerCase()}: tiếp tục theo dõi bé.`,
         source: S.table8Notes,
         tag: 'trial',
       });

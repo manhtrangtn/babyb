@@ -1,10 +1,11 @@
-import { Check, X } from 'lucide-react';
+import { Baby, CalendarClock, Check, Droplet, HeartPulse, Info, Milk, Sparkles, Thermometer, Utensils, X } from 'lucide-react';
 import { S } from '../data/document';
 import { MDD_LABEL, food } from '../data/foods';
 import { GENERAL_RULES } from '../data/stages';
 import { formatAge, formatVN, type ISODate } from '../engine/date';
-import { foodLabel, healthNotes, TRIAL_DAYS, type DayPlan, type Profile } from '../engine/planner';
+import { healthNotes, type DayPlan, type Profile } from '../engine/planner';
 import { Callout, ReasonList, SourceTag } from '../components/common';
+import { FoodIcon } from '../components/FoodIcon';
 import { MealCard } from '../components/MealCard';
 
 const rangeText = (r: readonly [number, number], unit: string) => (r[0] === r[1] ? `${r[0]} ${unit}` : `${r[0]}–${r[1]} ${unit}`);
@@ -12,7 +13,7 @@ const rangeText = (r: readonly [number, number], unit: string) => (r[0] === r[1]
 export function DayStatusMessage({ day, profile }: { day: DayPlan; profile: Profile }) {
   if (day.status === 'tooYoung')
     return (
-      <Callout tone="info">
+      <Callout tone="info" icon={<Baby size={22} />}>
         <p>
           <b>Bé chưa tròn 6 tháng.</b> Trẻ cần được bú mẹ hoàn toàn đến khi tròn 6 tháng (180 ngày) – thời điểm tối ưu để bắt
           đầu ăn bổ sung. Không tự ý cho trẻ ăn bổ sung trước 6 tháng nếu không có chỉ định của cán bộ y tế.{' '}
@@ -22,7 +23,7 @@ export function DayStatusMessage({ day, profile }: { day: DayPlan; profile: Prof
     );
   if (day.status === 'tooOld')
     return (
-      <Callout tone="info">
+      <Callout tone="info" icon={<Baby size={22} />}>
         <p>
           <b>Bé đã từ 24 tháng tuổi.</b> Hướng dẫn này dành cho trẻ 6–23 tháng nên trang không lập thực đơn cho giai đoạn
           sau. <SourceTag source={S.table8} />
@@ -31,7 +32,7 @@ export function DayStatusMessage({ day, profile }: { day: DayPlan; profile: Prof
     );
   if (day.status === 'beforeStart')
     return (
-      <Callout tone="info">
+      <Callout tone="info" icon={<CalendarClock size={22} />}>
         <p>
           Thực đơn của {profile.name || 'bé'} bắt đầu từ ngày <b>{formatVN(day.anchor!)}</b>. Có thể đổi ngày bắt đầu trong
           mục Hồ sơ.
@@ -51,47 +52,71 @@ export function DaySummary({ day, profile }: { day: DayPlan; profile: Profile })
     <aside className="card summary">
       <h3 className="summary-title">Tổng kết ngày</h3>
 
-      <p>
-        Bé ăn được <b>{day.mddCount}/8 nhóm thực phẩm</b>
-        {ok ? `, đạt mức tối thiểu ${target}/8.` : `, chưa đạt mức tối thiểu ${target}/8.`}{' '}
-        <SourceTag source={S.mdd} />
-      </p>
+      <div className={`mdd-score ${ok ? 'ok' : 'low'}`}>
+        <span className="mdd-num">
+          {day.mddCount}
+          <small>/8</small>
+        </span>
+        <span>
+          nhóm thực phẩm
+          <br />
+          <small>{ok ? `Đạt mức tối thiểu ${target}/8` : `Chưa đạt mức ${target}/8`}</small>
+        </span>
+      </div>
       <ul className="mdd-list">
         {day.mdd.map((g) => (
           <li key={g.group} className={g.foods.length ? 'yes' : 'no'}>
             {g.foods.length ? <Check size={16} aria-label="Có" /> : <X size={16} aria-label="Chưa có" />}
             <span>
-              {MDD_LABEL[g.group]}
-              {g.foods.length > 0 && <span className="muted">: {g.foods.join(', ')}</span>}
+              <b>{MDD_LABEL[g.group]}</b>
+              {g.foods.length > 0 && <small>{g.foods.join(', ')}</small>}
             </span>
           </li>
         ))}
       </ul>
       {!ok && st.id === 's6' && (
         <p className="muted small">
-          Bé đang tập ăn với 1 bữa/ngày nên chưa cần đủ 5 nhóm. Số nhóm sẽ tăng dần khi bé ăn thêm bữa.
+          Bé đang ở giai đoạn tập ăn với 1 bữa/ngày nên chưa cần đạt đủ 5 nhóm; số nhóm sẽ tăng dần khi bé ăn thêm bữa.
         </p>
       )}
+      <p className="small">
+        <SourceTag source={S.mdd} />
+      </p>
 
-      <dl className="facts">
-        <dt>Số bữa</dt>
-        <dd>
-          {mains} bữa chính{snacks ? `, ${snacks} bữa phụ` : ''}. {st.frequencyText} <SourceTag source={S.frequency} />
-        </dd>
-        <dt>{profile.breastfed ? 'Sữa mẹ' : 'Sữa'}</dt>
-        <dd>
-          {rangeText(st.milkMlPerDay, 'ml/ngày')}.{' '}
-          {profile.breastfed
-            ? 'Tiếp tục cho bú theo nhu cầu đến 24 tháng hoặc lâu hơn.'
-            : 'Bé không bú mẹ nên uống thêm 2–3 cốc sữa/ngày.'}{' '}
-          <SourceTag source={S.table8Amounts} />
-        </dd>
-        <dt>Nước đun sôi để nguội</dt>
-        <dd>
-          {rangeText(st.waterMlPerDay, 'ml/ngày')}, chưa tính nước trong sữa và thức ăn. Cho uống từng ngụm nhỏ, không ép.{' '}
-          <SourceTag source={S.water} />
-        </dd>
-      </dl>
+      <ul className="facts">
+        <li>
+          <Utensils size={18} aria-hidden="true" />
+          <span>
+            <b>
+              {mains} bữa chính{snacks ? ` + ${snacks} bữa phụ` : ''}
+            </b>
+            <small>{st.frequencyText}</small>
+            <SourceTag source={S.frequency} />
+          </span>
+        </li>
+        <li>
+          <Milk size={18} aria-hidden="true" />
+          <span>
+            <b>
+              {profile.breastfed ? 'Sữa mẹ' : 'Sữa'}: {rangeText(st.milkMlPerDay, 'ml/ngày')}
+            </b>
+            <small>
+              {profile.breastfed
+                ? 'Tiếp tục cho bú theo nhu cầu đến 24 tháng hoặc lâu hơn.'
+                : 'Bé không bú mẹ: uống thêm 2–3 cốc sữa/ngày.'}
+            </small>
+            <SourceTag source={S.table8Amounts} />
+          </span>
+        </li>
+        <li>
+          <Droplet size={18} aria-hidden="true" />
+          <span>
+            <b>Nước đun sôi để nguội: {rangeText(st.waterMlPerDay, 'ml/ngày')}</b>
+            <small>Chưa tính nước trong sữa và thức ăn. Chia nhiều ngụm nhỏ, không ép uống.</small>
+            <SourceTag source={S.water} />
+          </span>
+        </li>
+      </ul>
     </aside>
   );
 }
@@ -112,29 +137,31 @@ export function DayView({ day, profile, onSwap }: Props) {
     <div className="day-layout">
       <div className="day-main">
         <div className="card stage-card">
-          <p className="muted small">
-            Bé {formatAge(day.age!)}, {st.phase.toLowerCase()}
-          </p>
-          <h2 className="stage-name">
-            Giai đoạn {st.label}: {st.chewing.toLowerCase()}
-          </h2>
-          <p>
-            {st.texture}. {st.foodForms} <SourceTag source={S.table8} />
-          </p>
+          <div>
+            <p className="eyebrow">
+              {formatAge(day.age!)} · {st.phase}
+            </p>
+            <h2 className="stage-name">
+              Giai đoạn {st.label}: <span>{st.chewing.toLowerCase()}</span>
+            </h2>
+            <p className="muted">
+              {st.texture}. {st.foodForms}
+            </p>
+          </div>
+          <SourceTag source={S.table8} />
         </div>
 
         {health.length > 0 && (
-          <Callout tone="health">
+          <Callout tone="health" icon={profile.health === 'sick' ? <Thermometer size={22} /> : <HeartPulse size={22} />}>
             <ReasonList reasons={health} />
           </Callout>
         )}
 
         {trialFood && (
-          <Callout tone="new">
+          <Callout tone="new" icon={<FoodIcon name={trialFood.icon} foodId={trialFood.id} size={34} />}>
             <p className="callout-title">
-              {day.trial!.day === 1
-                ? `Hôm nay bé tập ăn ${foodLabel(trialFood, st).toLowerCase()}`
-                : `Ngày ${day.trial!.day}/${TRIAL_DAYS} tập ăn ${foodLabel(trialFood, st).toLowerCase()}`}
+              <Sparkles size={16} aria-hidden="true" />{' '}
+              {day.trial!.day === 1 ? 'Hôm nay tập thực phẩm mới' : `Ngày ${day.trial!.day} tập thực phẩm mới`}
             </p>
             <ReasonList reasons={day.notes.filter((n) => n.tag === 'trial')} />
           </Callout>
@@ -143,14 +170,19 @@ export function DayView({ day, profile, onSwap }: Props) {
         {day.notes
           .filter((n) => n.tag !== 'trial')
           .map((n, i) => (
-            <Callout key={i} tone="info">
+            <Callout key={i} tone="info" icon={<Info size={20} />}>
               <ReasonList reasons={[n]} />
             </Callout>
           ))}
 
         <div className="timeline">
           {day.meals.map((m) => (
-            <MealCard key={m.index} meal={m} sick={profile.health === 'sick'} onSwap={() => onSwap(day.date, m.index)} />
+            <MealCard
+              key={m.index}
+              meal={m}
+              sick={profile.health === 'sick'}
+              onSwap={() => onSwap(day.date, m.index)}
+            />
           ))}
         </div>
       </div>

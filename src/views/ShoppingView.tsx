@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { Check, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { S } from '../data/document';
 import { food, type FoodRole } from '../data/foods';
@@ -23,10 +23,10 @@ export function ShoppingView({ days }: { days: DayPlan[] }) {
 
   return (
     <div className="stack">
-      <Callout tone="warn">
+      <Callout tone="warn" icon={<TriangleAlert size={20} />}>
         <p>
-          Số lượng là tổng định lượng (sống, sạch) bé cần ăn được theo Bảng 8, chưa tính phần bỏ đi khi sơ chế (vỏ, xương,
-          gân) và hao hụt khi nấu. Nên mua dư một chút và ưu tiên thực phẩm tươi. <SourceTag source={S.table8Notes} />
+          Số lượng là tổng định lượng (sống, sạch) bé cần ăn được theo Bảng 8, <b>chưa tính phần bỏ đi khi sơ chế</b> (vỏ,
+          xương, gân) và hao hụt khi nấu. Nên mua dư một chút và ưu tiên thực phẩm tươi. <SourceTag source={S.table8Notes} />
         </p>
       </Callout>
       <div className="shop-grid">

@@ -1,3 +1,4 @@
+import { Sparkles } from 'lucide-react';
 import { food } from '../data/foods';
 import { addDays, monthLength, monthStart, todayISO, weekStart, type ISODate } from '../engine/date';
 import type { Planner } from '../engine/planner';
@@ -42,8 +43,8 @@ export function MonthView({ month, planner, onOpenDay }: Props) {
               >
                 <span className="num">{Number(date.slice(8))}</span>
                 {d.newFood && (
-                  <span className="new-mark" title={`Thực phẩm mới: ${food(d.newFood).name}`}>
-                    mới
+                  <span className="new-dot" title={`Thực phẩm mới: ${food(d.newFood).name}`}>
+                    <Sparkles size={12} aria-hidden="true" />
                   </span>
                 )}
                 {d.status === 'ok' && (
@@ -60,8 +61,8 @@ export function MonthView({ month, planner, onOpenDay }: Props) {
         </div>
       </div>
       <p className="legend muted small">
-        Mỗi ô hiển thị nguồn đạm của các bữa chính trong ngày. Chữ "mới" đánh dấu ngày bé bắt đầu tập một thực phẩm mới. Bấm
-        vào một ngày để xem chi tiết.
+        Mỗi ô hiển thị nguồn đạm của các bữa chính trong ngày. Ngôi sao là ngày bé tập thực phẩm mới. Bấm vào một ngày để xem
+        chi tiết.
       </p>
     </div>
   );
