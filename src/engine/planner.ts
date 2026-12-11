@@ -20,6 +20,12 @@ import { rngFor } from './rng';
 
 export type HealthMode = 'normal' | 'sick' | 'recovering';
 
+/** Bé uống sữa gì: chỉ bú mẹ, bú mẹ kèm sữa công thức, hoặc không bú mẹ (sữa công thức / sữa khác). */
+export type MilkType = 'breast' | 'mixed' | 'formula';
+
+export const milkType = (p: Pick<Profile, 'breastfed' | 'milk'>): MilkType =>
+  p.breastfed ? (p.milk === 'mixed' ? 'mixed' : 'breast') : 'formula';
+
 /** Bé ăn được bao nhiêu trong một bữa. */
 export type Intake = 'all' | 'half' | 'little' | 'refused';
 
@@ -64,7 +70,10 @@ export const emptyJournal = (): Journal => ({ checks: {}, reactions: {}, meals: 
 export interface Profile {
   name: string;
   birthDate: ISODate;
+  /** Bé còn bú mẹ (kể cả khi uống thêm sữa công thức). Quyết định số bữa theo Mục 3.2.2. */
   breastfed: boolean;
+  /** Chi tiết loại sữa; không có thì suy ra từ `breastfed`. */
+  milk?: MilkType;
   /** Thực phẩm không dùng (dị ứng hoặc gia đình không ăn). */
   excluded: string[];
   /** Thực phẩm bé đã ăn quen trước ngày bắt đầu. */
@@ -418,7 +427,8 @@ export class Planner {
     const meals: Meal[] = [];
 
     // Nhóm MDD đã có trong ngày: ưu tiên thực phẩm thuộc nhóm mới để đạt ≥5/8 nhóm.
-    const todayMdd = new Set<MddGroup>(profile.breastfed ? ['breastmilk'] : ['dairy']);
+    const milk = milkType(profile);
+    const todayMdd = new Set<MddGroup>(milk === 'breast' ? ['breastmilk'] : milk === 'mixed' ? ['breastmilk', 'dairy'] : ['dairy']);
     const resting = this.resting(date);
     const score = (f: Food, rand: () => number, opts: { strong?: boolean } = {}) => {
       const ago = this.usedDaysAgo(idx, f.id);
@@ -495,8 +505,9 @@ export class Planner {
       if (!list.includes(label)) list.push(label);
       mddFoods.set(g, list);
     };
-    if (profile.breastfed) addMdd('breastmilk', 'Sữa mẹ (bú theo nhu cầu)');
-    else addMdd('dairy', 'Sữa (2–3 cốc/ngày)');
+    if (milk !== 'formula') addMdd('breastmilk', 'Sữa mẹ (bú theo nhu cầu)');
+    if (milk === 'mixed') addMdd('dairy', 'Sữa công thức');
+    if (milk === 'formula') addMdd('dairy', age.months < 12 ? 'Sữa công thức (2–3 cốc/ngày)' : 'Sữa (2–3 cốc/ngày)');
     meals.forEach((m) =>
       m.items.forEach((it) => {
         const f = getFood(it.foodId);
@@ -825,6 +836,16 @@ export const SITE_ASSUMPTIONS: Reason[] = [
   },
   {
     text: 'Nhật ký chỉ ảnh hưởng tới thực đơn từ ngày sau ngày ghi, nên thực đơn những ngày đã qua và hôm nay không bị đổi.',
+    kind: 'site',
+  },
+  {
+    text: 'Bé vừa bú mẹ vừa uống sữa công thức vẫn là trẻ được bú mẹ, nên số bữa tính như bé bú mẹ. Tài liệu chỉ chia hai nhóm "bú mẹ" và "không bú mẹ", không nêu riêng trường hợp này.',
+    source: S.frequency,
+    kind: 'site',
+  },
+  {
+    text: 'Nhóm 4 trong 8 nhóm thực phẩm ghi "sữa, sữa chua, pho mát". Trang tính cả sữa công thức vào nhóm này (với bé không bú mẹ và bé bú mẹ kèm sữa công thức).',
+    source: S.mdd,
     kind: 'site',
   },
   {

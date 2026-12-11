@@ -1,7 +1,13 @@
 import { Inbox } from 'lucide-react';
 import { sameBaby } from '../backup';
 import { formatVN } from '../engine/date';
-import type { Profile } from '../engine/planner';
+import { milkType, type MilkType, type Profile } from '../engine/planner';
+
+const MILK_TEXT: Record<MilkType, string> = {
+  breast: 'bú mẹ',
+  mixed: 'bú mẹ và sữa công thức',
+  formula: 'không bú mẹ',
+};
 
 interface Props {
   incoming: Profile;
@@ -24,7 +30,7 @@ export function ImportPrompt({ incoming, local, onAccept, onCancel }: Props) {
           Nhận hồ sơ của {name}
         </h2>
         <p>
-          Sinh ngày {formatVN(incoming.birthDate)}, {incoming.breastfed ? 'còn bú mẹ' : 'không bú mẹ'}
+          Sinh ngày {formatVN(incoming.birthDate)}, {MILK_TEXT[milkType(incoming)]}
           {reactions ? `, ${reactions} thực phẩm có phản ứng` : ''}
           {logs ? `, ${logs} bữa đã ghi` : ''}.
         </p>

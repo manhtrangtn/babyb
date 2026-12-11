@@ -50,6 +50,8 @@ export const S = {
   stage9to11: src('Mục 4.3.2 – Giai đoạn 9–11 tháng', 28),
   stage12to23: src('Mục 4.3.3 – Giai đoạn 12–23 tháng', 29),
   allergy: src('Mục 5.4.2 – Dị ứng thức ăn', 34),
+  nonBreastfed: src('Mục 3.1.8 – Đối với trẻ không được bú mẹ', 14),
+  milkChoice: src('Mục 4.1.2 – Nhóm sữa và các chế phẩm từ sữa', 22),
   stopOnReaction: src('Mục 4.1.2 – Theo dõi phản ứng khi thử sản phẩm mới', 23),
   observe: src('Mục 5.1 – Theo dõi phản ứng của trẻ', 30),
   persist: src('Mục 5.3 – Kiên nhẫn khi giới thiệu món mới (8–15 lần)', 32),

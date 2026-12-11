@@ -43,6 +43,7 @@ export const normalizeProfile = (x: unknown): Profile | null => {
     name: p.name,
     birthDate: p.birthDate,
     breastfed: p.breastfed,
+    ...(p.breastfed && p.milk === 'mixed' ? { milk: 'mixed' as const } : {}),
     excluded: p.excluded,
     tried: p.tried,
     startDate: p.startDate,

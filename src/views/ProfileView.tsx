@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { S } from '../data/document';
 import { ALLERGEN_LABEL, FOODS, type FoodRole } from '../data/foods';
 import { addMonths, ageAt, formatAge, formatVN, isValidISO, todayISO, weekStart } from '../engine/date';
-import { emptyJournal, type HealthMode, type Profile } from '../engine/planner';
+import { emptyJournal, milkType, type HealthMode, type MilkType, type Profile } from '../engine/planner';
 import { ROLE_TITLE } from '../engine/shopping';
 import { defaultTried, newSeed } from '../store';
 import { Callout, SourceTag } from '../components/common';
@@ -71,7 +71,7 @@ export function ProfileView({ profile, onSave, onDelete, onImport }: Props) {
   const creating = !profile;
   const [name, setName] = useState(profile?.name ?? '');
   const [birthDate, setBirthDate] = useState(profile?.birthDate ?? '');
-  const [breastfed, setBreastfed] = useState(profile?.breastfed ?? true);
+  const [milk, setMilk] = useState<MilkType>(profile ? milkType(profile) : 'breast');
   const [startDate, setStartDate] = useState(profile?.startDate ?? weekStart(todayISO()));
   const [excluded, setExcluded] = useState<string[]>(profile?.excluded ?? []);
   const [tried, setTried] = useState<string[] | null>(profile?.tried ?? null);
@@ -92,7 +92,8 @@ export function ProfileView({ profile, onSave, onDelete, onImport }: Props) {
     onSave({
       name: name.trim(),
       birthDate,
-      breastfed,
+      breastfed: milk !== 'formula',
+      ...(milk === 'mixed' ? { milk } : {}),
       startDate,
       excluded,
       tried: started === 'no' && creating ? [] : effectiveTried.filter((id) => !excluded.includes(id)),
@@ -144,19 +145,32 @@ export function ProfileView({ profile, onSave, onDelete, onImport }: Props) {
               </small>
             )}
           </label>
-          <fieldset>
-            <legend>Bé còn bú mẹ không?</legend>
-            <div className="seg">
-              <button type="button" className={breastfed ? 'on' : ''} onClick={() => setBreastfed(true)} aria-pressed={breastfed}>
-                Còn bú mẹ
-              </button>
-              <button type="button" className={!breastfed ? 'on' : ''} onClick={() => setBreastfed(false)} aria-pressed={!breastfed}>
-                Không bú mẹ
-              </button>
+          <fieldset className="span-2">
+            <legend>Bé đang uống sữa gì?</legend>
+            <div className="seg milk">
+              {(
+                [
+                  ['breast', 'Chỉ bú mẹ'],
+                  ['mixed', 'Bú mẹ + sữa công thức'],
+                  ['formula', 'Chỉ sữa công thức, sữa khác'],
+                ] as [MilkType, string][]
+              ).map(([v, label]) => (
+                <button key={v} type="button" className={milk === v ? 'on' : ''} onClick={() => setMilk(v)} aria-pressed={milk === v}>
+                  {label}
+                </button>
+              ))}
             </div>
-            {!breastfed && (
+            {milk === 'mixed' && (
               <small>
-                Trang sẽ thêm 1 bữa mỗi ngày và nhắc uống 2–3 cốc sữa/ngày. <SourceTag source={S.frequency} />
+                Bé vẫn được bú mẹ nên số bữa ăn dặm tính như bé bú mẹ. <SourceTag source={S.frequency} /> Lượng sữa mỗi ngày trong
+                Bảng 8 là tổng sữa mẹ và sữa công thức. <SourceTag source={S.table8Amounts} />
+              </small>
+            )}
+            {milk === 'formula' && (
+              <small>
+                Tài liệu xếp bé vào nhóm "không bú mẹ": thêm bữa ăn mỗi ngày và uống 2–3 cốc sữa/ngày.{' '}
+                <SourceTag source={S.frequency} /> Dưới 12 tháng dùng sữa công thức theo lứa tuổi, pha đúng hướng dẫn; từ 12
+                tháng có thể dùng thêm sữa động vật tươi tiệt trùng hoặc sữa bột nguyên kem. <SourceTag source={S.milkChoice} />
               </small>
             )}
           </fieldset>

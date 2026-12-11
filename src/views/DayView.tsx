@@ -4,7 +4,7 @@ import { MDD_LABEL, food } from '../data/foods';
 import { GENERAL_RULES } from '../data/stages';
 import { formatAge, formatVN, todayISO, type ISODate } from '../engine/date';
 import { loggableFoods } from '../engine/journal';
-import { emptyJournal, healthNotes, mealKey, type DayPlan, type Intake, type Journal, type Meal, type Profile } from '../engine/planner';
+import { emptyJournal, healthNotes, mealKey, milkType, type DayPlan, type Intake, type Journal, type Meal, type Profile } from '../engine/planner';
 import { Callout, ReasonList, SourceTag } from '../components/common';
 import { FoodIcon } from '../components/FoodIcon';
 import { MealCard } from '../components/MealCard';
@@ -46,6 +46,7 @@ export function DayStatusMessage({ day, profile }: { day: DayPlan; profile: Prof
 
 export function DaySummary({ day, profile }: { day: DayPlan; profile: Profile }) {
   const st = day.stage!;
+  const milk = milkType(profile);
   const target = GENERAL_RULES.minDiversity.groups;
   const ok = day.mddCount >= target;
   const mains = day.meals.filter((m) => m.slot.type === 'main').length;
@@ -100,14 +101,21 @@ export function DaySummary({ day, profile }: { day: DayPlan; profile: Profile })
           <Milk size={18} aria-hidden="true" />
           <span>
             <b>
-              {profile.breastfed ? 'Sữa mẹ' : 'Sữa'}: {rangeText(st.milkMlPerDay, 'ml/ngày')}
+              {milk === 'breast' ? 'Sữa mẹ' : milk === 'mixed' ? 'Sữa mẹ và sữa công thức' : day.age!.months < 12 ? 'Sữa công thức' : 'Sữa'}
+              : {rangeText(st.milkMlPerDay, 'ml/ngày')}
             </b>
             <small>
-              {profile.breastfed
-                ? 'Tiếp tục cho bú theo nhu cầu đến 24 tháng hoặc lâu hơn.'
-                : 'Bé không bú mẹ: uống thêm 2–3 cốc sữa/ngày.'}
+              {milk === 'breast' && 'Tiếp tục cho bú theo nhu cầu đến 24 tháng hoặc lâu hơn.'}
+              {milk === 'mixed' &&
+                'Tổng của cả hai loại sữa. Tiếp tục cho bú mẹ theo nhu cầu; sữa công thức chọn theo lứa tuổi, pha đúng hướng dẫn.'}
+              {milk === 'formula' &&
+                (day.age!.months < 12
+                  ? 'Bé không bú mẹ: uống 2–3 cốc sữa/ngày, dùng sữa công thức theo lứa tuổi, pha đúng hướng dẫn.'
+                  : 'Bé không bú mẹ: uống 2–3 cốc sữa/ngày; có thể dùng sữa công thức, sữa động vật tươi tiệt trùng hoặc sữa bột nguyên kem. Hạn chế sữa có đường, sữa có hương vị.')}
             </small>
             <SourceTag source={S.table8Amounts} />
+            {milk !== 'breast' && <SourceTag source={S.milkChoice} />}
+            {milk === 'formula' && <SourceTag source={S.nonBreastfed} />}
           </span>
         </li>
         <li>

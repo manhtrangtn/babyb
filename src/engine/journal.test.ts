@@ -3,7 +3,7 @@ import { FOODS, food } from '../data/foods';
 import { S } from '../data/document';
 import { addDays } from './date';
 import { Planner, REACTION_PAUSE_DAYS, REFUSAL_REST_DAYS, emptyJournal, mealKey, type DayPlan, type Journal, type Profile } from './planner';
-import { decodeShare, encodeShare, mergeProfiles, parseBackup, toBackup } from '../backup';
+import { decodeShare, encodeShare, mergeProfiles, normalizeProfile, parseBackup, toBackup } from '../backup';
 import { intakeStats } from './journal';
 
 const ALL_IDS = FOODS.map((f) => f.id);
@@ -168,5 +168,35 @@ describe('sao lưu và chia sẻ', () => {
     expect(Object.keys(merged.journal!.meals).sort()).toEqual(['2026-03-02#0', '2026-03-02#1', '2026-03-03#0']);
     const other = mergeProfiles(profile({ seed: 7 }), p);
     expect(other).toEqual(p);
+  });
+});
+
+describe('loại sữa của bé', () => {
+  it('bú mẹ kèm sữa công thức: số bữa như bé bú mẹ, có cả nhóm sữa mẹ và nhóm sữa', () => {
+    const breast = new Planner(profile({ tried: ALL_IDS }));
+    const mixed = new Planner(profile({ tried: ALL_IDS, milk: 'mixed' }));
+    for (let i = 0; i < 60; i++) {
+      const d = addDays('2026-01-01', i * 5);
+      const m = mixed.getDay(d);
+      expect(m.meals.length).toBe(breast.getDay(d).meals.length);
+      const groups = m.mdd.filter((g) => g.foods.length).map((g) => g.group);
+      expect(groups).toContain('breastmilk');
+      expect(groups).toContain('dairy');
+    }
+  });
+
+  it('không bú mẹ: thêm bữa, chỉ có nhóm sữa', () => {
+    const breast = new Planner(profile({ tried: ALL_IDS }));
+    const formula = new Planner(profile({ tried: ALL_IDS, breastfed: false }));
+    const d = formula.getDay('2026-03-10');
+    expect(d.meals.length).toBe(breast.getDay('2026-03-10').meals.length + 1);
+    expect(d.mdd.find((g) => g.group === 'breastmilk')!.foods).toEqual([]);
+    expect(d.mdd.find((g) => g.group === 'dairy')!.foods).toContain('Sữa công thức (2–3 cốc/ngày)');
+  });
+
+  it('hồ sơ cũ không có trường milk vẫn đọc được; "mixed" chỉ giữ khi bé còn bú mẹ', () => {
+    expect(normalizeProfile(profile())!.milk).toBeUndefined();
+    expect(normalizeProfile(profile({ milk: 'mixed' }))!.milk).toBe('mixed');
+    expect(normalizeProfile(profile({ milk: 'mixed', breastfed: false }))!.milk).toBeUndefined();
   });
 });

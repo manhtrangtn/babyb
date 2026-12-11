@@ -102,7 +102,7 @@ export function BasisView({ currentStage }: { currentStage?: StageId }) {
             đoạn nào trong Bảng 8. <SourceTag source={S.table8} />
           </li>
           <li>
-            <b>Lấy số bữa.</b> Số bữa chính, bữa phụ theo tuổi; bé không bú mẹ được thêm 1 bữa và 2–3 cốc sữa.{' '}
+            <b>Lấy số bữa.</b> Số bữa chính, bữa phụ theo tuổi; bé không bú mẹ (chỉ uống sữa công thức hoặc sữa khác) được thêm 1 bữa và 2–3 cốc sữa; bé vừa bú mẹ vừa uống sữa công thức tính như bé bú mẹ.{' '}
             <SourceTag source={S.frequency} />
           </li>
           <li>
