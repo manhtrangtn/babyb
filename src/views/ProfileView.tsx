@@ -27,7 +27,7 @@ function FoodPicker({
     <div className="picker">
       {ROLES.map((role) => (
         <div key={role} className="picker-group">
-          <p className="eyebrow">{ROLE_TITLE[role]}</p>
+          <h3 className="small-title">{ROLE_TITLE[role]}</h3>
           <div className="chips">
             {FOODS.filter((f) => f.role === role).map((f) => {
               const on = selected.includes(f.id);
@@ -44,7 +44,7 @@ function FoodPicker({
                 >
                   <FoodIcon name={f.icon} foodId={f.id} size={22} />
                   {f.name}
-                  {f.allergens && <span className="allergen-dot" aria-label="Hay gây dị ứng" />}
+                  {f.allergens && <span aria-label="hay gây dị ứng">*</span>}
                 </button>
               );
             })}
@@ -52,7 +52,7 @@ function FoodPicker({
         </div>
       ))}
       <p className="muted small">
-        <span className="allergen-dot" aria-hidden="true" /> Thực phẩm hay gây dị ứng: sữa, trứng, lạc, lúa mì, đậu nành, cá, động
+        Dấu * là thực phẩm hay gây dị ứng: sữa, trứng, lạc, lúa mì, đậu nành, cá, động
         vật có vỏ. <SourceTag source={S.allergy} />
       </p>
     </div>

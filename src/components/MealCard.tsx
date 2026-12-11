@@ -1,8 +1,8 @@
-import { CircleHelp, CookingPot, Shuffle, Sparkles } from 'lucide-react';
+import { CircleHelp, CookingPot, Shuffle } from 'lucide-react';
 import { useState } from 'react';
 import { food } from '../data/foods';
 import { formatAmount, type Meal } from '../engine/planner';
-import { GroupDots, ReasonList, SourceTag } from './common';
+import { GroupLine, ReasonList, SourceTag } from './common';
 import { FoodIcon } from './FoodIcon';
 
 interface Props {
@@ -26,14 +26,14 @@ export function MealCard({ meal, sick, onSwap }: Props) {
           <div>
             <p className="meal-label">
               {meal.slot.label}
-              {meal.slot.optional && <span className="pill soft">Không bắt buộc</span>}
-              {meal.slot.extraForNoBreastmilk && <span className="pill soft">Bữa thêm cho bé không bú mẹ</span>}
+              {meal.slot.optional && ' (không bắt buộc)'}
+              {meal.slot.extraForNoBreastmilk && ' (thêm cho bé không bú mẹ)'}
             </p>
             <h3 className="meal-title">{meal.title}</h3>
           </div>
           {meal.volumeMl && (
-            <span className="volume" title="Lượng mỗi bữa theo Bảng 8">
-              {meal.volumeMl[0] === meal.volumeMl[1] ? meal.volumeMl[0] : `${meal.volumeMl[0]}–${meal.volumeMl[1]}`} ml
+            <span className="volume">
+              Khoảng {meal.volumeMl[0] === meal.volumeMl[1] ? meal.volumeMl[0] : `${meal.volumeMl[0]}–${meal.volumeMl[1]}`} ml
             </span>
           )}
         </header>
@@ -52,12 +52,8 @@ export function MealCard({ meal, sick, onSwap }: Props) {
                 </span>
                 <span className="item-name">
                   {it.label}
-                  {it.isNew && (
-                    <span className="pill new">
-                      <Sparkles size={12} aria-hidden="true" /> Món mới
-                    </span>
-                  )}
-                  {it.inTrial && <span className="pill trial">Đang tập</span>}
+                  {it.isNew && <span className="tag new">món mới</span>}
+                  {it.inTrial && <span className="tag">đang tập</span>}
                 </span>
                 <span className={`item-amount ${it.amount ? '' : 'free'}`}>{formatAmount(it.amount)}</span>
               </li>
@@ -65,7 +61,7 @@ export function MealCard({ meal, sick, onSwap }: Props) {
           })}
         </ul>
 
-        {isMain && <GroupDots groups={meal.groups} missing={meal.missingGroups} />}
+        {isMain && <GroupLine groups={meal.groups} missing={meal.missingGroups} />}
 
         <div className="meal-actions no-print">
           <button className={`chip-btn ${open === 'cook' ? 'on' : ''}`} onClick={() => toggle('cook')} aria-expanded={open === 'cook'}>

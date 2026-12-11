@@ -401,8 +401,8 @@ export class Planner {
       notes.push({
         text:
           trialDay === 1
-            ? `Thực phẩm mới hôm nay: ${foodLabel(trialFood, stage)}. Cho bé tập trong ${TRIAL_DAYS} ngày liền và chưa thêm thực phẩm mới nào khác.`
-            : `Ngày ${trialDay}/${TRIAL_DAYS} tập ${foodLabel(trialFood, stage).toLowerCase()}: tiếp tục theo dõi bé.`,
+            ? `Cho bé ăn ${foodLabel(trialFood, stage).toLowerCase()} ${TRIAL_DAYS} ngày liền. Trong mấy ngày này chưa thêm thực phẩm mới nào khác.`
+            : `Tiếp tục cho bé ăn và theo dõi phản ứng của bé.`,
         source: S.table8Notes,
         tag: 'trial',
       });
@@ -562,7 +562,7 @@ export class Planner {
         kind: 'site',
       });
     reasons.push({
-      text: `Giờ ${slot.time} là gợi ý của trang: giữa hai lần ăn liền nhau cách ${GENERAL_RULES.mealGapHours.min}–${GENERAL_RULES.mealGapHours.max} giờ. Bố mẹ điều chỉnh theo nếp sinh hoạt của gia đình.`,
+      text: `Ăn lúc ${slot.time}, cách lần ăn trước và sau ${GENERAL_RULES.mealGapHours.min}–${GENERAL_RULES.mealGapHours.max} giờ. Bố mẹ có thể dời giờ cho hợp nếp sinh hoạt của nhà mình.`,
       source: S.mealGap,
       kind: 'site',
     });
