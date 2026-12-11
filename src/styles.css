@@ -1425,3 +1425,31 @@ ul.bullets:has(.group-dot) {
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------- install hint */
+
+.install-hint {
+  margin-top: 24px;
+}
+
+.install-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.install-row p {
+  flex: 1;
+}
+
+.round.small {
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+
+@media (max-width: 640px) {
+  .install-row {
+    flex-wrap: wrap;
+  }
+}

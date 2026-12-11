@@ -10,6 +10,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { InstallHint } from './components/InstallHint';
 import { Mascot } from './components/Mascot';
 import { SOURCE_DOC } from './data/document';
 import {
@@ -210,6 +211,7 @@ function Shell({ children, header }: { children: ReactNode; header?: ReactNode }
         {header}
       </header>
       {children}
+      <InstallHint />
       <footer className="foot">
         <p>
           Dựa trên "{SOURCE_DOC.title}" – {SOURCE_DOC.decision}. Thực đơn chỉ mang tính tham khảo; hãy hỏi ý kiến cán bộ y tế
