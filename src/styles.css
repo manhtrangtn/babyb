@@ -1851,3 +1851,24 @@ ul.bullets:has(.group-dot) {
 .seg.milk {
   border-radius: 22px;
 }
+
+.source-tag.external {
+  background: var(--lav);
+  color: #574aa0;
+  text-decoration: none;
+}
+
+table.rules td small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.salt-input {
+  max-width: 360px;
+  margin: 8px 0;
+}
+
+.bullets li.current {
+  font-weight: 700;
+}

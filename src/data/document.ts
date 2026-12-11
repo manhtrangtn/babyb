@@ -9,12 +9,14 @@ export const SOURCE_DOC = {
   issuer: 'Bộ Y tế (Viện Dinh dưỡng biên soạn)',
 } as const;
 
-/** Một trích dẫn: vị trí trong tài liệu + số trang. */
+/** Một trích dẫn: vị trí trong tài liệu + số trang, hoặc một nguồn ngoài tài liệu. */
 export interface SourceRef {
   /** Ví dụ: "Bảng 8", "Mục 3.2.2" */
   where: string;
-  /** Ví dụ: "tr. 38" */
+  /** Ví dụ: "tr. 38"; để trống với nguồn ngoài. */
   page: string;
+  /** Nguồn ngoài tài liệu của Bộ Y tế (dùng khi tài liệu không có con số cần thiết). */
+  external?: { org: string; url: string };
 }
 
 export const src = (where: string, page: number | string): SourceRef => ({
@@ -52,6 +54,10 @@ export const S = {
   allergy: src('Mục 5.4.2 – Dị ứng thức ăn', 34),
   nonBreastfed: src('Mục 3.1.8 – Đối với trẻ không được bú mẹ', 14),
   milkChoice: src('Mục 4.1.2 – Nhóm sữa và các chế phẩm từ sữa', 22),
+  sodiumNeed: src('Bảng 4 – Nhu cầu vi chất, natri 600 mg/ngày', 6),
+  packagedSalt: src('Mục 4.1.2 – Hàm lượng natri của thức ăn đóng gói', 23),
+  seasonLight: src('Mục 5.2 – Chỉ nêm nhạt khi bắt đầu dùng gia vị', 30),
+  saltHabit: src('Mục 5.3 – Nêm gia vị quá sớm hoặc quá nhiều', 31),
   stopOnReaction: src('Mục 4.1.2 – Theo dõi phản ứng khi thử sản phẩm mới', 23),
   observe: src('Mục 5.1 – Theo dõi phản ứng của trẻ', 30),
   persist: src('Mục 5.3 – Kiên nhẫn khi giới thiệu món mới (8–15 lần)', 32),
@@ -63,3 +69,12 @@ export const S = {
 } as const;
 
 export const formatSource = (s: SourceRef) => `${s.where}, ${s.page}`;
+
+/** Nguồn ngoài tài liệu: chỉ dùng khi tài liệu không có con số, và luôn ghi rõ là nguồn ngoài. */
+export const EXT = {
+  nhsSalt: {
+    where: 'NHS (Anh) – giới hạn muối cho trẻ: dưới 1 tuổi dưới 1 g/ngày, 1–3 tuổi tối đa 2 g/ngày',
+    page: '',
+    external: { org: 'NHS (Anh)', url: 'https://www.nhs.uk/live-well/eat-well/food-types/salt-nutrition/' },
+  },
+} satisfies Record<string, SourceRef>;

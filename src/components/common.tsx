@@ -1,10 +1,23 @@
-import { BookOpen, Lightbulb } from 'lucide-react';
+import { BookOpen, Globe, Lightbulb } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { SourceRef } from '../data/document';
 import { MAIN_GROUP_LABEL, type MainGroup } from '../data/foods';
 import type { Reason } from '../engine/planner';
 
 export function SourceTag({ source }: { source: SourceRef }) {
+  if (source.external)
+    return (
+      <a
+        className="source-tag external"
+        href={source.external.url}
+        target="_blank"
+        rel="noreferrer"
+        title={`Nguồn ngoài tài liệu Bộ Y tế: ${source.where}`}
+      >
+        <Globe size={12} aria-hidden="true" />
+        Ngoài tài liệu: {source.external.org}
+      </a>
+    );
   return (
     <span className="source-tag" title={`Nguồn: ${source.where}, ${source.page}`}>
       <BookOpen size={12} aria-hidden="true" />

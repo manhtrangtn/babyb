@@ -4,6 +4,7 @@ import { CHOKING_HAZARDS, MAIN_GROUP_LABEL, MDD_LABEL, MDD_ORDER, type MainGroup
 import { GENERAL_RULES, STAGES, type Range, type StageId } from '../data/stages';
 import { SITE_ASSUMPTIONS, TRIAL_DAYS } from '../engine/planner';
 import { ReasonList, Section, SourceTag } from '../components/common';
+import { SaltSection } from '../components/SaltSection';
 
 const r = (x: Range | null, unit = '') => (!x ? '–' : x[0] === x[1] ? `${x[0]}${unit}` : `${x[0]}–${x[1]}${unit}`);
 
@@ -135,6 +136,8 @@ export function BasisView({ currentStage }: { currentStage?: StageId }) {
           </li>
         </ol>
       </Section>
+
+      <SaltSection currentStage={currentStage} />
 
       <Section title="Nhóm thực phẩm" icon={<ListChecks size={22} />}>
         <div className="two-col">

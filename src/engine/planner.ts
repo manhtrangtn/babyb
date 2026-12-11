@@ -1,4 +1,4 @@
-import { S, src, type SourceRef } from '../data/document';
+import { EXT, S, src, type SourceRef } from '../data/document';
 import {
   ALLERGEN_LABEL,
   BASE_FORMS,
@@ -15,6 +15,7 @@ import {
 import { GENERAL_RULES, stageForMonths, type Range, type Slot, type StageRule } from '../data/stages';
 import { addDays, addMonths, ageAt, diffDays, formatAge, formatVN, max, type ISODate } from './date';
 import { rngFor } from './rng';
+import { addedSodiumCapMg, dailySaltLimit, saltGrams } from './salt';
 
 // ------------------------------------------------------------------ types
 
@@ -489,7 +490,7 @@ export class Planner {
         const fruit = i === dessertSlot ? choose('fruit', i, rand) : null;
         [grain, protein, veg, fat, fruit].forEach(mark);
         if (form) todayForms.set(form.id, (todayForms.get(form.id) ?? 0) + 1);
-        meals.push(this.buildMain(i, slot, stage, age, date, idx, form, grain, protein, veg, fat, fruit, item));
+        meals.push(this.buildMain(i, slot, stage, age, date, idx, mainIdx.length, form, grain, protein, veg, fat, fruit, item));
       } else {
         const fruit = choose('fruit', i, rand);
         const extra = choose('snack', i, rand);
@@ -585,6 +586,7 @@ export class Planner {
     age: { months: number; days: number },
     date: ISODate,
     idx: number,
+    mains: number,
     form: BaseForm | null,
     grain: Food | null,
     protein: Food | null,
@@ -639,11 +641,22 @@ export class Planner {
         });
       if (fat) steps.push({ text: `Cho ${fat.short} vào, quấy đều.`, source: S.cooking });
     }
-    steps.push(
-      age.months < 12
-        ? { text: 'Không cần nêm gia vị: tận dụng vị ngọt tự nhiên của thực phẩm. Không thêm đường.', source: S.stage6to8 }
-        : { text: 'Nếu cần, chỉ nêm một lượng nhỏ nước mắm/muối i-ốt; vẫn hạn chế gia vị. Không thêm đường.', source: S.cooking },
-    );
+    const saltCap = addedSodiumCapMg(stage, mains);
+    if (!saltCap) {
+      steps.push({
+        text: 'Không nêm muối, nước mắm, hạt nêm hay đường: tận dụng vị ngọt tự nhiên của thực phẩm.',
+        source: S.stage6to8,
+      });
+    } else {
+      steps.push({
+        text: `Không bắt buộc nêm. Nếu nêm, chỉ nêm nhạt hơn khẩu vị người lớn, và tính cả muối trong hạt nêm, nước tương. Không thêm đường.`,
+        source: S.saltHabit,
+      });
+      steps.push({
+        text: `Giới hạn: mỗi bữa nêm thêm không quá ${saltCap} mg natri, tức khoảng ${saltGrams(saltCap)} g muối i-ốt. Với nước mắm, hạt nêm: xem cách đổi theo nhãn ở mục "Cơ sở & cách tính".`,
+        source: EXT.nhsSalt,
+      });
+    }
     steps.push({ text: `Độ thô: ${stage.cutSize}`, source: S.methods });
     if (form && !form.separateDishes)
       steps.push({
@@ -704,6 +717,14 @@ export class Planner {
         });
     });
     reasons.push({ text: `Độ đặc: ${stage.texture}. Loại thức ăn: ${stage.foodForms}`, source: S.table8 });
+    if (saltCap) {
+      const lim = dailySaltLimit(stage);
+      reasons.push({
+        text: `Giới hạn nêm ${saltCap} mg natri/bữa: tài liệu không ghi lượng muối tối đa, nên trang lấy mức của NHS (Anh) cho tổng muối cả ngày (${lim.strict ? 'dưới' : 'tối đa'} ${lim.saltG} g muối, khoảng ${lim.sodiumMg} mg natri), dành một nửa cho natri có sẵn trong sữa và thực phẩm, nửa còn lại chia đều cho ${mains} bữa chính.`,
+        source: EXT.nhsSalt,
+        kind: 'site',
+      });
+    }
     if (fruit)
       reasons.push({
         text: 'Thêm trái cây tráng miệng để bé có rau quả mỗi ngày. Tài liệu không ghi định lượng trái cây nên để tùy bé.',
@@ -836,6 +857,11 @@ export const SITE_ASSUMPTIONS: Reason[] = [
   },
   {
     text: 'Nhật ký chỉ ảnh hưởng tới thực đơn từ ngày sau ngày ghi, nên thực đơn những ngày đã qua và hôm nay không bị đổi.',
+    kind: 'site',
+  },
+  {
+    text: 'Tài liệu không ghi lượng muối, nước mắm tối đa. Trang lấy giới hạn tổng muối cả ngày của NHS (Anh): dưới 12 tháng dưới 1 g, 12–23 tháng tối đa 2 g. Trang dành một nửa cho natri có sẵn trong sữa và thực phẩm, nửa còn lại chia đều cho các bữa chính; bé 6–8 tháng không nêm. NHS còn khuyên không thêm muối cho trẻ dưới 1 tuổi; trang theo tài liệu Bộ Y tế (cho nêm nhạt khi bé đã quen ăn) nhưng đặt giới hạn trên.',
+    source: EXT.nhsSalt,
     kind: 'site',
   },
   {
